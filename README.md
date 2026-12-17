@@ -44,3 +44,32 @@ def _load_pos_data_fields(self, config):
 Kept as its own standalone module, not folded into `pos_nav`: if Odoo ever
 ships an upstream fix for this in `pos_settle_due`, this module can be
 uninstalled on its own without touching anything else.
+
+## Known issue — DO NOT reinstall without further investigation (2026-12-17)
+
+Installing this module breaks `pos.session.load_data` entirely (not just
+Settle Invoices/Due) with:
+
+```
+File ".../point_of_sale/models/pos_load_mixin.py", line 54, in _load_pos_data_read
+    fields = self._load_pos_data_fields(config)
+File ".../point_of_sale/models/pos_config.py", line 307, in _load_pos_data_read
+    if not record['use_pricelist']:
+KeyError: 'use_pricelist'
+```
+
+Confirmed by temporarily logging the output of `super()._load_pos_data_fields(config)`
+inside this module's override: it comes back as `[]` on the *second*, nested call that
+`pos_load_mixin._load_pos_data_read` makes to `_load_pos_data_fields` (there are at
+least two calls in the loading pipeline — one to build the original `search_read`
+field list, a separate one here). Why the chain resolves to an empty list specifically
+on that second call, with this module in the mix, is not yet understood — root cause
+not found, not merely patched around. Uninstalling this module restores `load_data` to
+working order immediately; this was verified directly against darakjian-testing (not
+assumed).
+
+Until this is understood, do not install in any environment. The crash this module
+sets out to fix is real (see the description above), but the known workaround —
+registering the payment directly from Accounting instead of using the POS "Settle
+Invoices"/"Settle Due" buttons — remains the safe path, same as before this module
+existed.

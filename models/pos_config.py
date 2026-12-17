@@ -15,4 +15,7 @@ class PosConfig(models.Model):
         off of undefined. Purely additive: appends the two fields if the
         base implementation has not already included them."""
         fields_ = super()._load_pos_data_fields(config)
-        raise Exception("DIAG: %r" % (fields_,))
+        for field in ("settle_invoice_product_id", "settle_due_product_id"):
+            if field not in fields_:
+                fields_ = list(fields_) + [field]
+        return fields_
